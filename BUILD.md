@@ -52,7 +52,7 @@ Decide in this order:
    (Day 36 = Thu Nov 19 2026 is already taken by Song 1, published with the redesign.)
 2. **Fauda rewatch due?** Count `type:"lesson"` entries after the last `type:"rewatch"` entry. **6 or more → rewatch day**: append
    `{day, type:"rewatch", week: W, href:"rewatch.html?week=W", title:"Rewatch week W", lessons:[those lesson ids]}` with W = last week + 1.
-   (Week 4 = lessons 19–24, day 32. Week 5 = lessons 25–30, day 41 (Nov 24). Next rewatch (week 6) after lessons 31–36; 31–33 done by Nov 28.)
+   (Week 4 = lessons 19–24, day 32. Week 5 = lessons 25–30, day 41 (Nov 24). Next rewatch (week 6) after lessons 31–36; 31–33 done by Nov 28. Day 46 (Sun Nov 29) = Speech 5.)
 3. **Sunday → Netanyahu speech** (Israel's week starts Sunday; news day). Build `speech-K` (K = highest speech number + 1) per §8.
    If no accurate, embeddable, official speech with a Hebrew text source can be built today, fall through to step 5 and say so.
 4. **Wednesday → Omer Adam song.** Build `song-K` per §7. Same fall-through rule.
@@ -200,6 +200,9 @@ IVX.register({
   `UBHoTORv-KA` June 13 2025 statement (Iran operation, 6:52, asr only), `CRt-v0bLg7o` Nov 1 2023 “a hard war” (0:46, en subs + asr; mentions fallen soldiers),
   `oRItZJSAuOo` statement to the press (2:57), `a4YNEK3lZMA` May 2021 (0:39, no captions — description text only). Used: `14n0-TbZQnM` (1), `eNbtl_0Q6Rg` (2), `y2IgggCbx-o` (3), `DSOTek88dt4` (4, day 39, Nov 22: Rosh Hashana 5786 greeting — uploaded iw caption track via tools/cap.js, matches the description; Hebrew subs show on the video so `burnedIn:true`; yt-dlp bot-blocked, and the first cap.js run returned error 150 but a re-run a few seconds later played fine — retry once before skipping a clip as non-embeddable).
   Next candidates: `oRItZJSAuOo` statement to the press (2:57), `jeZJulgUuD8` Kirya statement (4:14, long), `CRt-v0bLg7o` (0:46); unchecked from the Nov 22 channel list: `eNberf2OjHE` Sigd greeting (0:43), `zpTFdm7ehR8` Rosh Hashana toast at the cabinet meeting (2:01), `bKS-1mzdZSQ` Rosh Hashana toast with the General Staff (1:46) — `yt-dlp --flat-playlist --print "%(id)s|%(title)s|%(duration)s" https://www.youtube.com/@IsraeliPM/videos` still works.
+  Nov 29: used `eNberf2OjHE` ברכת ראש הממשלה בנימין נתניהו לרגל חג הסיגד (Speech 5, day 46; 0:43, uploaded Nov 9 2026; oEmbed author IsraeliPM, yt-dlp -j `playable_in_embed` True, language iw;
+  no uploaded caption track — Hebrew from the **burned-in subtitles** (live.js until 42 + sheets.py step 0.5), `iw-orig` auto-captions via `yt-dlp --write-auto-subs --sub-langs iw-orig` for word timing; the description is a shorter reworded version, so cards follow the subtitles).
+  yt-dlp -j worked for eNberf2OjHE but was bot-blocked for `zpTFdm7ehR8` minutes later. Next candidates: `oRItZJSAuOo` statement to the press (2:57), `zpTFdm7ehR8` / `bKS-1mzdZSQ` Rosh Hashana toasts (oEmbed IsraeliPM confirmed Nov 29, captions unchecked), `CRt-v0bLg7o` (0:46), `jeZJulgUuD8` (4:14, long). Re-list the channel for newer neutral greetings (Hanukkah greeting likely in December).
 
 ## 9. Test, publish, announce
 ```bash
