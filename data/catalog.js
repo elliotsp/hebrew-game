@@ -252,5 +252,6 @@ window.IVX_CATALOG=[
  {"day":44,"type":"lesson","id":32,"video":"Uw640jjEQjY","href":"lesson-32.html","title":"“What are you doing here, bro?”","clip":"הרגע שבו הכול השתנה.","mins":"0:35"},
  {"day":45,"type":"lesson","id":33,"video":"qCmD73LLqIo","href":"lesson-33.html","title":"“The unit is working on it”","clip":"עם מי יש להם עסק?","mins":"0:35"},
  {"day":46,"type":"speech","track":"speech","id":105,"video":"eNberf2OjHE","href":"speech-5.html","title":"“I’m hugging all of you on this holiday”","clip":"ברכה לחג הסיגד תשפ״ז","credit":"Prime Minister’s Office","mins":"0:43"},
- {"day":47,"type":"lesson","id":34,"video":"QurQ-Dg2BMs","href":"lesson-34.html","title":"“Sorry, bro, he’s right”","clip":"תקציר פרק 8","mins":"1:25"}
+ {"day":47,"type":"lesson","id":34,"video":"QurQ-Dg2BMs","href":"lesson-34.html","title":"“Sorry, bro, he’s right”","clip":"תקציר פרק 8","mins":"1:25"},
+ {"day":49,"type":"song","track":"song","id":204,"video":"Hq1XJbrXvg4","href":"song-4.html","title":"“Babe, it’s over”","clip":"מאמי זה נגמר","credit":"Omer Adam (official)","mins":"4:14"}
 ];
