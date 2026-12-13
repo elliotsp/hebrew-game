@@ -25,7 +25,7 @@ What changed:
 * **Home = one decision.** Brand + streak, one big **Today** card (thumbnail, track, title, one Start button), a 7-day streak strip,
   an optional *Quick replay* row when lines are due, then three track cards with progress. Library lists moved to `track.html?t=…`.
   Settings were cut (transliteration is always shown under the Hebrew; the v2 link is gone).
-* **A session is 9 short screens, ~2–3 min**, same for every track: Intro → for 3 focus lines: **Hear it** (the real clip segment auto-plays,
+* **A session is 8 short screens, ~2–3 min** (v8: the Intro screen is gone; the clip, cued at the first focus line, is the first thing on screen, with the title, warnings and a Whole clip chip on the first Hear screen and the blurb under About on the Done screen), same for every track: for 3 focus lines: **Hear it** (the real clip segment auto-plays,
   then a comprehension question; answering reveals the line, transliteration, meaning and a one-line why) → **Say it** (tap the mic, say the line;
   the browser's he-IL speech recognition transcribes it, the line is shown with matched / almost / missed words and a % score; Try again / Next)
   → **Real life** (an English situation; he answers out loud and is scored against the model answer *and* accepted variants, then sees a natural
@@ -237,3 +237,14 @@ Formal / news Hebrew. Since v7 it **is** part of the daily rotation (§1). Still
   Read burned-in subtitles off frames: `node /workspace/hebrew-game/tools/frames.js ID 2 6.5 13 …` → `f_ID_T.png`. Same tools work for Fauda clips.
   YouTube rate-limits timedtext after ~10 videos in a row (returns a “Sorry…” HTML page) — wait, don't hammer.
 
+
+## 10. Performance and the player (v8, Dec 13 2026)
+Why: Elliot said the site was slow on his iPhone. Measured on Slow 4G + 4x CPU slowdown (tools/perf.js): the app itself is ~25 KB gzipped; the YouTube player is ~1 MB and took ~7 s. Fonts were also render-blocking from two Google origins, and the player started cold.
+* **Fonts are self-hosted** (`assets/fonts/*.woff2`: Inter latin, Heebo hebrew + latin, variable weights, `font-display:swap`, Inter + Heebo-hebrew preloaded). No Google Fonts request.
+* **Shells** (every `*.html`): preload the two fonts; session shells also preconnect to youtube.com / youtube-nocookie.com / i.ytimg.com and preload `https://www.youtube.com/iframe_api`; home/track preconnect i.ytimg.com only. The home page has a static `#boot` header that `IVX.home()` removes, so something paints before the JS runs.
+* **Cache-bust version**: `?v=8` in every shell, `VER` in app.js (data file URLs), `V` in sw.js. Bump all three together. Copy a current shell for new daily items.
+* **Player**: `youtube-nocookie.com` host through the IFrame API, `playsinline`, `modestbranding`, `rel=0`, `start` = first focus line. A ~6 KB poster (mqdefault) is the `.box` background while the player loads. The first Hear screen does NOT auto-play (iOS needs a tap for sound): the primary button is "Play the line" (enabled when the player is ready) and the player's own play button also works (`P.arm` makes it stop at the line's end). Replay / Slow / Whole clip all seek inside the same player.
+* **Warm-up**: `warmYT()` on home, 1.5 s after the page `load` and when idle, loads one invisible 1 px nocookie embed (skipped on Data Saver / 2G, once per tab session) so the player script is cached when he taps Start (7 s → ~1 s on Slow 4G if it finished).
+* **Track pages** lazy-load thumbnails (IntersectionObserver); a 34-row list used to fetch 34 images at once.
+* **sw.js** (https only): assets and lesson data cache-first with background refresh; pages and `catalog.js` network-first. Never touches YouTube.
+* `tools/perf.js` and `tools/perf-warm.js` re-measure; `tools/e2e.js` also checks that the first screen is the clip with a Play button.
