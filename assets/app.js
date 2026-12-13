@@ -70,23 +70,31 @@ function bestMatch(targets,heard){let best=null;targets.filter(Boolean).forEach(
 /* ---------- YouTube IFrame API wrapper (official player, never covered or hidden while playing) ---------- */
 const ytQ=[];let ytLoaded=false;
 window.onYouTubeIframeAPIReady=function(){ytLoaded=true;ytQ.splice(0).forEach(f=>f())};
-function whenYT(f){if(window.YT&&window.YT.Player&&ytLoaded)f();else ytQ.push(f);
+function whenYT(f){if(window.YT&&window.YT.Player&&(ytLoaded||window.YT.loaded))f();else ytQ.push(f);
   if(!document.getElementById('yt-api'))document.head.appendChild(h('script',{id:'yt-api',src:'https://www.youtube.com/iframe_api'}))}
-function Player(el,videoId){
-  const P={ready:false,q:[],cur:videoId,timer:null,yt:null,tok:0,playing:false};
-  whenYT(()=>{P.yt=new YT.Player(el,{videoId,playerVars:{rel:0,playsinline:1,modestbranding:1},
-    events:{onReady:()=>{P.ready=true;P.q.splice(0).forEach(f=>f())},onStateChange:e=>{P.playing=e.data===1;document.body.classList.toggle('vplay',P.playing)},
-      onError:e=>{P.err=e.data;toast('This video won’t play here (error '+e.data+'). Open it on YouTube.')}}})});
-  P.do=f=>{if(P.ready)f();else P.q.push(f)};
-  P.clear=()=>{P.tok++;if(P.timer){clearInterval(P.timer);P.timer=null}};
-  P.stop=()=>{P.clear();P.do(()=>{try{P.yt.pauseVideo()}catch(e){}})};
-  P.seg=(vid,start,end,o)=>{o=o||{};P.clear();const my=P.tok;P.do(()=>{if(my!==P.tok)return;const y=P.yt,rate=o.rate||1;let entered=false,t0=Date.now();
-    if(vid!==P.cur){P.cur=vid;y.loadVideoById({videoId:vid,startSeconds:start})}else{y.seekTo(start,true);y.playVideo()}
-    try{y.setPlaybackRate(rate)}catch(e){}
+const YT_HOST='https://www.youtube-nocookie.com';
+function Player(el,videoId,startAt){
+  const P={ready:false,q:[],cur:videoId,timer:null,yt:null,tok:0,playing:false,armed:null,onPlay:null};
+  /* the poster shows at once (a ~6 KB still) while the real player loads behind it */
+  const bx=el.parentNode;if(bx&&bx.classList&&bx.classList.contains('box'))bx.style.backgroundImage='url('+thumb(videoId,'mqdefault')+')';
+  const watch=(start,end,rate,onEnd)=>{const my=P.tok,y=P.yt;let entered=false,t0=Date.now();rate=rate||1;
     const maxMs=((end-start)/rate+10)*1000;
     P.timer=setInterval(()=>{let t;try{t=y.getCurrentTime()}catch(e){return}
       if(!entered){if(t>=start-1.5&&t<end)entered=true;else if(Date.now()-t0<4000)return}
-      if(t>=end||Date.now()-t0>maxMs){if(P.timer){clearInterval(P.timer);P.timer=null}try{y.pauseVideo();y.setPlaybackRate(1)}catch(e){}if(o.onEnd&&my===P.tok)o.onEnd()}},50)})};
+      if(t>=end||Date.now()-t0>maxMs){if(P.timer){clearInterval(P.timer);P.timer=null}try{y.pauseVideo();y.setPlaybackRate(1)}catch(e){}if(onEnd&&my===P.tok)onEnd()}},50)};
+  whenYT(()=>{P.yt=new YT.Player(el,{host:YT_HOST,videoId,playerVars:{rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,start:Math.floor(startAt||0),origin:location.origin},
+    events:{onReady:()=>{P.ready=true;P.q.splice(0).forEach(f=>f())},onStateChange:e=>{P.playing=e.data===1;document.body.classList.toggle('vplay',P.playing);
+      if(e.data===1){const a=P.armed;if(a&&!P.timer){P.armed=null;watch(a.start,a.end)}const f=P.onPlay;if(f){P.onPlay=null;f()}}},
+      onError:e=>{P.err=e.data;toast('This video won’t play here (error '+e.data+'). Open it on YouTube.')}}})});
+  P.do=f=>{if(P.ready)f();else P.q.push(f)};
+  P.clear=()=>{P.tok++;P.armed=null;if(P.timer){clearInterval(P.timer);P.timer=null}};
+  /* cue a line: if he taps the player's own play button it starts there and stops at the line's end */
+  P.arm=(start,end)=>{P.armed={start,end}};
+  P.stop=()=>{P.clear();P.do(()=>{try{P.yt.pauseVideo()}catch(e){}})};
+  P.seg=(vid,start,end,o)=>{o=o||{};P.clear();const my=P.tok;P.do(()=>{if(my!==P.tok)return;const y=P.yt,rate=o.rate||1;
+    if(vid!==P.cur){P.cur=vid;y.loadVideoById({videoId:vid,startSeconds:start})}else{y.seekTo(start,true);y.playVideo()}
+    try{y.setPlaybackRate(rate)}catch(e){}
+    watch(start,end,rate,o.onEnd)})};
   P.full=vid=>P.do(()=>{P.clear();const y=P.yt;vid=vid||videoId;if(vid!==P.cur){P.cur=vid;y.loadVideoById({videoId:vid,startSeconds:0})}else{try{y.setPlaybackRate(1)}catch(e){}y.seekTo(0,true);y.playVideo()}});
   P.time=()=>{try{return P.yt.getCurrentTime()}catch(e){return null}};
   return P}
@@ -134,11 +142,15 @@ const TRACKS={
   song:{key:'song',name:'Omer Adam',icon:'🎵',tag:'How young Israelis talk',long:'Short excerpts from official music videos. The slang and phrases you’ll hear at a bar in Tel Aviv.',unit:'Song'}};
 const numOf=L=>kindOf(L)==='song'?L.id-SONG0:kindOf(L)==='speech'?L.id-SPEECH0:L.id;
 const lname=L=>TRACKS[kindOf(L)].unit+' '+numOf(L);
-const dataFile=id=>id>SONG0?'data/song-'+(id-SONG0)+'.js':id>SPEECH0?'data/speech-'+(id-SPEECH0)+'.js':'data/lesson-'+id+'.js';
+const VER=8;/* same number as ?v= in the HTML shells and sw.js */
+const dataFile=id=>(id>SONG0?'data/song-'+(id-SONG0)+'.js':id>SPEECH0?'data/speech-'+(id-SPEECH0)+'.js':'data/lesson-'+id+'.js')+'?v='+VER;
 const pageOf=id=>id>SONG0?'song-'+(id-SONG0)+'.html':id>SPEECH0?'speech-'+(id-SPEECH0)+'.html':'lesson-'+id+'.html';
 function register(d){LESSONS[d.id]=d}
 function loadLesson(id){return new Promise(res=>{if(LESSONS[id])return res(LESSONS[id]);const s=h('script',{src:dataFile(id)});s.onload=()=>res(LESSONS[id]||null);s.onerror=()=>res(null);document.head.appendChild(s)})}
 function seg(L,i){const ln=L.lines[i],k='l'+L.id+':'+i,n=S.nudge[k]||{s:0,e:0};return{start:Math.max(0,ln.start+n.s),end:ln.end+n.e,key:k}}
+/* background thumbnails load only when scrolled near (a 34-row library would otherwise fetch 34 images up front) */
+const lazyIO=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){const el=en.target;lazyIO.unobserve(el);el.style.backgroundImage='url('+el.dataset.bg+')'}}),{rootMargin:'300px 0px'}):null;
+function lazyBg(el,url){if(!url)return el;if(lazyIO){el.dataset.bg=url;lazyIO.observe(el)}else el.style.backgroundImage='url('+url+')';return el}
 const thumb=(v,q)=>v?'https://i.ytimg.com/vi/'+v+'/'+(q||'mqdefault')+'.jpg':'';
 const clean=s=>String(s||'').replace(/\s*\([^)]*\)/g,'').replace(/\s+([.,?!])/g,'$1').trim();
 function focusOf(L){if(L.focus)return L.focus.slice(0,3);const f=(L.shadow&&L.shadow.length>=3?L.shadow:L.lines.map((_,i)=>i)).slice(0,3);return f.slice().sort((a,b)=>a-b)}
@@ -240,27 +252,22 @@ function Speak(c,A,o){const box=h('div',{class:'speak'});const live=h('div',{cla
 /* ---------- session (lesson / speech / song) ---------- */
 function lessonPage(id){const L=LESSONS[id];if(!L){document.body.textContent='Not found';return}
   const lid='l'+L.id,kind=kindOf(L),T=TRACKS[kind];
-  const A=shell(kind);const P=Player(A.pv,L.video);IVX._player=P;
-  const fo=focusOf(L),real=realOf(L);const n=fo.length;
-  const screens=[{count:'',render:c=>scIntro(L,P,c,fo)}];
+  const A=shell(kind);const fo=focusOf(L),real=realOf(L);const n=fo.length;
+  const g0=seg(L,fo[0]);const P=Player(A.pv,L.video,g0.start);IVX._player=P;
+  const screens=[];
   fo.forEach((li,k)=>{screens.push({count:`${k+1}/${n}`,render:c=>scHear(L,P,li,k,n,c)});screens.push({count:`${k+1}/${n}`,render:c=>scSay(L,P,A,li,k,n,c)})});
   if(real)screens.push({count:'Real life',render:c=>scReal(L,P,A,real,c)});
   screens.push({count:'',noBack:true,render:c=>scDone(L,P,A,c,fo)});
-  const F=Flow(A,screens,{P,onGo:i=>{A.player.hidden=i===screens.length-1;S.pos[lid]=i;save()}});IVX._flow=F;
-  const start=S.done[lid]?0:Math.min(S.pos[lid]||0,screens.length-2);F.go(start,1)}
-
-function scIntro(L,P,c,fo){const kind=kindOf(L),T=TRACKS[kind],lid='l'+L.id;
-  c.el.append(h('div',{class:'pill'},T.icon+' '+T.name+' · '+lname(L)),h('h1',{},L.title),
-    h('div',{class:'src'},heb(L.heTitle),h('span',{},' · '+(L.credit||'yes tv'))),rich(L.blurb,'blurb'),
-    h('div',{class:'plan'},h('div',{},h('b',{},String(fo.length)),h('span',{},'lines')),h('div',{},h('b',{},'~2'),h('span',{},'minutes')),h('div',{},h('b',{html:ICON.mic}),h('span',{},'you speak'))));
-  (L.warnings||[]).forEach(w=>c.el.appendChild(note(w,'warn')));
-  if(L.burnedIn)c.el.appendChild(note('Hebrew subtitles are burned into this video. For a real listening rep, glance away while a line plays.','soft'));
-  c.el.appendChild(chips(chip('Watch the whole clip first · '+L.duration,()=>P.full(),'play')));
-  if(S.done[lid])c.el.appendChild(note('Done before ✓ — every run picks a different real-life prompt.','soft'));
-  c.pri('Start',()=>c.next())}
+  const F=Flow(A,screens,{P,onGo:i=>{A.player.hidden=i===screens.length-1;S.pos[lid]=i>0?i+1:0;save()}});IVX._flow=F;
+  const p=S.done[lid]?0:(S.pos[lid]||0);const start=p>1?Math.min(p-1,screens.length-2):0;F.go(start,1)}
 
 function scHear(L,P,i,k,n,c){const q=quizOf(L,i),ln=L.lines[i];const play=()=>{const g=seg(L,i);P.seg(L.video,g.start,g.end)};
+  const first=k===0&&c.dir>0&&!P.started;
+  if(k===0){const T=TRACKS[kindOf(L)];c.el.append(h('div',{class:'pill'},T.icon+' '+T.name+' · '+lname(L)),h('div',{class:'ctitle'},L.title));
+    (L.warnings||[]).forEach(w=>c.el.appendChild(note(w,'warn')));
+    if(L.burnedIn)c.el.appendChild(note('Hebrew subtitles are burned into this video. For a real listening rep, glance away while a line plays.','soft'))}
   c.el.append(kick(QTYPE[q.type]||'Listen'),h('h2',{},q.q),playChips(L,P,i));
+  if(k===0)c.el.append(chips(chip('Whole clip · '+L.duration,()=>P.full(),'play')));
   const opts=h('div',{class:'opts'}),fb=h('div',{class:'fb',hidden:true});
   const ord=shuffle(q.o.map((_,j)=>j));let answered=false;
   ord.forEach(j=>{const t=q.o[j];const b=h('button',{class:'opt'+(isHeb(t)?' heo':''),type:'button',dir:isHeb(t)?'rtl':null,lang:isHeb(t)?'he':null,html:isHeb(t)?t:bidi(t)});
@@ -269,8 +276,13 @@ function scHear(L,P,i,k,n,c){const q=quizOf(L,i),ln=L.lines[i];const play=()=>{c
       fb.hidden=false;fb.append(h('div',{class:'vd '+(ok?'ok':'bad')},ok?'Right':'Not quite'),q.f?rich(q.f,'why'):null,lineCard(L,i,{lean:true}));c.show(fb);
       c.pri('Say it',()=>c.next(),{icon:'mic'})};opts.appendChild(b)});
   c.el.append(opts,fb);
-  c.pri('Pick an answer',null,{disabled:true,alt:()=>{if(!answered){answered=true;opts.classList.add('answered');opts.children[ord.indexOf(q.a)].classList.add('ok');fb.hidden=false;fb.append(q.f?rich(q.f,'why'):null,lineCard(L,i,{lean:true}));c.show(fb);c.pri('Say it',()=>c.next(),{icon:'mic'})}},altLabel:'Show me'});
-  if(c.dir>0)play()}
+  const showMe=()=>{if(!answered){answered=true;opts.classList.add('answered');opts.children[ord.indexOf(q.a)].classList.add('ok');fb.hidden=false;fb.append(q.f?rich(q.f,'why'):null,lineCard(L,i,{lean:true}));c.show(fb);c.pri('Say it',()=>c.next(),{icon:'mic'})}};
+  const waiting=()=>{if(!answered)c.pri('Pick an answer',null,{disabled:true,alt:showMe,altLabel:'Show me'})};
+  if(first){P.started=true;const g=seg(L,i);P.arm(g.start,g.end);
+    /* the first line is cued, not auto-played: iOS wants a tap for sound. Our button and the player's own play button both work. */
+    const ready=()=>{if(!answered)c.pri('Play the line',()=>{play();waiting()},{icon:'play',alt:showMe,altLabel:'Show me'})};
+    c.pri('Loading the clip…',null,{disabled:true});P.do(ready);setTimeout(()=>{if(!P.ready)ready()},9000);P.onPlay=waiting}
+  else{waiting();if(c.dir>0)play()}}
 
 function scSay(L,P,A,i,k,n,c){const ln=L.lines[i];
   c.el.append(kick('Say it · line '+(k+1)+' of '+n),h('h2',{},kindOf(L)==='song'?'Say it like you mean it':'Say it out loud'),lineCard(L,i),playChips(L,P,i));
@@ -297,7 +309,7 @@ function scDone(L,P,A,c,fo){const lid='l'+L.id,first=!S.done[lid];P.stop();
   c.el.append(h('div',{class:'recap'},fo.map(i=>h('div',{class:'rl'},h('div',{class:'he',dir:'rtl',lang:'he'},L.lines[i].he),h('div',{class:'en'},clean(L.lines[i].en))))));
   if(L.chat)c.el.append(h('div',{class:'chat'},h('div',{class:'kick'},'Want real feedback?'),rich(L.chat,'ctext'),h('div',{class:'small'},'Reply to me in our chat in Hebrew and I’ll correct it.')));
   c.el.append(chips(chip('Watch the whole clip',()=>{A.player.hidden=false;P.full()},'play')),
-    h('details',{class:'about'},h('summary',{},'About the Hebrew in this session'),rich(L.source,'small')));
+    h('details',{class:'about'},h('summary',{},'About this clip and the Hebrew'),L.heTitle?h('div',{class:'src'},heb(L.heTitle),h('span',{},' · '+(L.credit||'yes tv'))):null,rich(L.blurb,'blurb'),rich(L.source,'small')));
   c.pri('Done',()=>location.href='index.html',{alt:()=>location.href='track.html?t='+kindOf(L),altLabel:T.name})}
 
 /* ---------- spaced review: "Quick replay" (hear the real moment, say it, auto-graded) ---------- */
@@ -350,11 +362,21 @@ async function rewatchPage(){const A=shell('fauda');const week=+(new URLSearchPa
     c.pri('Home',()=>location.href='index.html')}});
   const F=Flow(A,screens,{P});IVX._flow=F;F.go(0,1)}
 
+/* ---------- warm the player while he is on the Today card ----------
+   After the home page has fully loaded and the phone is idle, load the (invisible, 1 px) YouTube embed once per visit so the player's
+   script is already in the browser cache when he taps Start. Skipped on Data Saver / 2G. Nothing YouTube loads before the home page is done. */
+function warmYT(vid){if(!vid)return;const nc=navigator.connection||{};if(nc.saveData||/2g/.test(nc.effectiveType||''))return;
+  try{if(sessionStorage.getItem('ivx-warm'))return;sessionStorage.setItem('ivx-warm','1')}catch(e){}
+  const go=()=>{const f=h('iframe',{src:YT_HOST+'/embed/'+vid+'?enablejsapi=1&playsinline=1&rel=0&modestbranding=1',title:'','aria-hidden':'true',tabindex:'-1',style:{position:'absolute',width:'1px',height:'1px',left:'-9px',top:'0',opacity:'0',border:'0',pointerEvents:'none'}});
+    document.body.appendChild(f);setTimeout(()=>f.remove(),25000)};
+  const idle=()=>setTimeout(()=>('requestIdleCallback' in window)?requestIdleCallback(go,{timeout:5000}):go(),1500);
+  if(document.readyState==='complete')idle();else window.addEventListener('load',idle)}
+
 /* ---------- home ---------- */
 function greet(){const hr=hourNY();return hr<5?'לילה טוב':hr<12?'בוקר טוב':hr<17?'צהריים טובים':hr<22?'ערב טוב':'לילה טוב'}
 function entryThumb(e){if(e.video)return e.video;if(e.type==='rewatch'){const f=entries().find(x=>x.id===(e.lessons||[])[0]&&x.type==='lesson');return f&&f.video}return null}
 function entryLabel(e){const T=TRACKS[e.track];if(e.type==='rewatch')return 'Rewatch week '+e.week;return T.unit+' '+(e.track==='song'?e.id-SONG0:e.track==='speech'?e.id-SPEECH0:e.id)}
-function home(){headTags();document.body.className='home';
+function home(){headTags();document.body.className='home';const boot=document.getElementById('boot');if(boot)boot.remove();
   const E=entries(),pick=todayPick(),main=h('main',{class:'hm'});document.body.appendChild(main);
   const st=streakNow();
   main.appendChild(h('header',{class:'htop'},h('div',{},h('div',{class:'brand'},'Ivrit'),h('div',{class:'greet',dir:'rtl',lang:'he'},greet())),
@@ -381,7 +403,8 @@ function home(){headTags();document.body.className='home';
     main.appendChild(h('a',{class:'trk t-'+tk,href:'track.html?t='+tk},h('div',{class:'tic'},T.icon),
       h('div',{class:'tbd'},h('b',{},T.name),h('span',{},T.tag),h('div',{class:'bar'},h('i',{style:{width:(list.length?dn/list.length*100:0)+'%'}}))),
       h('div',{class:'tct'},h('b',{},dn+'/'+list.length),h('span',{class:'chev',html:ICON.chev}))))});
-  main.appendChild(legalFoot())}
+  main.appendChild(legalFoot());
+  if(pick&&pick.e)warmYT(entryThumb(pick.e))}
 
 /* ---------- track page ---------- */
 function trackPage(){headTags();const tk=new URLSearchParams(location.search).get('t')||'fauda',T=TRACKS[tk]||TRACKS.fauda;document.body.className='home t-'+T.key;
@@ -391,13 +414,14 @@ function trackPage(){headTags();const tk=new URLSearchParams(location.search).ge
     h('div',{class:'thero'},h('h1',{},T.tag),h('p',{},T.long)));
   const list=h('div',{class:'list'});
   E.forEach(e=>{const k=entryKey(e),done=!!S.done[k],vid=entryThumb(e);
-    list.appendChild(h('a',{class:'row'+(done?' dn':''),href:e.href},h('div',{class:'rth',style:vid?{backgroundImage:`url(${thumb(vid)})`}:null},done?h('span',{class:'ck'},'✓'):null),
+    list.appendChild(h('a',{class:'row'+(done?' dn':''),href:e.href},lazyBg(h('div',{class:'rth'},done?h('span',{class:'ck'},'✓'):null),vid?thumb(vid):null),
       h('div',{class:'rbd'},h('div',{class:'rmeta'},entryLabel(e)+(e.mins?' · '+e.mins:'')),h('div',{class:'rtit'},e.title),
         e.type==='rewatch'?h('div',{class:'rsub'},'Lessons '+e.lessons[0]+'–'+e.lessons[e.lessons.length-1]+', no help'):e.clip?h('div',{class:'rsub he',dir:'rtl',lang:'he'},e.clip):null),
       h('span',{class:'chev',html:ICON.chev})))});
   if(!E.length)list.appendChild(h('p',{class:'sub'},'Coming soon.'));
   main.append(list,legalFoot())}
 
+if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 window.IVX={register,lessonPage,home,trackPage,reviewPage,rewatchPage,wordDiff,bestMatch,normW,
   _state:()=>S,_LESSONS:LESSONS,_today:today,_dayIndex:dayIndex,_focus:focusOf,_quiz:quizOf,_entries:entries,_todayPick:todayPick,_pageOf:pageOf,_kind:kindOf};
 })();

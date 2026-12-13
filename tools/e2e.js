@@ -52,7 +52,7 @@ log('SMOKE',lessons.length+speeches.length+songs.length,'session pages');
 /* tap through a session like a user */
 async function run(id,tag,c){const u=page(id);const p=await np(u,c);
   const ready=await p.waitForFunction(()=>IVX._player&&IVX._player.ready,null,{timeout:25000}).then(()=>true).catch(()=>false);if(!ready)log('  (player not ready in 25 s on',u+')');
-  await p.waitForTimeout(800);await chk(p,u+' intro');await shot(p,tag+'-1-intro');
+  await p.waitForTimeout(800);{const t1=await priTxt(p),first=await p.evaluate(()=>!!document.querySelector('.scr .opts')&&!!document.querySelector('.player .box'));if(!first||!/Play the line/.test(t1))errs.push(u+' first screen should be the clip + question with a Play button, got: '+t1)}await chk(p,u+' first');await shot(p,tag+'-1-first');
   const n=await p.evaluate(()=>IVX._flow.screens.length);let guard=0,saidShot=false,quizShot=false;
   await pri(p).tap();
   while(guard++<40){await p.waitForTimeout(500);const cur=await p.evaluate(()=>IVX._flow.cur);const kind=await p.evaluate(()=>{const s=document.querySelector('.scr');return s.querySelector('.opts')?'hear':s.querySelector('.sit')?'real':s.querySelector('.speak')?'say':s.querySelector('.done')?'done':'other'});
