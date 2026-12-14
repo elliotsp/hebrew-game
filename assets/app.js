@@ -142,7 +142,7 @@ const TRACKS={
   song:{key:'song',name:'Omer Adam',icon:'🎵',tag:'How young Israelis talk',long:'Short excerpts from official music videos. The slang and phrases you’ll hear at a bar in Tel Aviv.',unit:'Song'}};
 const numOf=L=>kindOf(L)==='song'?L.id-SONG0:kindOf(L)==='speech'?L.id-SPEECH0:L.id;
 const lname=L=>TRACKS[kindOf(L)].unit+' '+numOf(L);
-const VER=8;/* same number as ?v= in the HTML shells and sw.js */
+const VER=9;/* same number as ?v= in the HTML shells and sw.js */
 const dataFile=id=>(id>SONG0?'data/song-'+(id-SONG0)+'.js':id>SPEECH0?'data/speech-'+(id-SPEECH0)+'.js':'data/lesson-'+id+'.js')+'?v='+VER;
 const pageOf=id=>id>SONG0?'song-'+(id-SONG0)+'.html':id>SPEECH0?'speech-'+(id-SPEECH0)+'.html':'lesson-'+id+'.html';
 function register(d){LESSONS[d.id]=d}
